@@ -1,0 +1,964 @@
+<html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Just Scratch It | Tangible Recognition for the Deskless Workforce</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js & Lucide Icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --paper: #F8F7F3;
+            --moss: #182C20;
+            --lime: #D4F25E;
+            --gold: #D4AF37;
+            --coral: #F28C8C;
+            --ink: #121614;
+            --stone: #E5E4DE;
+        }
+
+        body {
+            font-family: 'Spline Sans', sans-serif;
+            background-color: var(--paper);
+            color: var(--ink);
+            font-weight: 300; /* One level thinner */
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4, .serif {
+            font-family: 'Fraunces', serif;
+        }
+
+        /* Text Utilities based on rules */
+        .title-tight { letter-spacing: -0.02em; }
+        
+        /* Textures */
+        .grain-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 50; opacity: 0.3;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        .grid-bg {
+            background-image: linear-gradient(to right, rgba(18,22,20,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(18,22,20,0.04) 1px, transparent 1px);
+            background-size: 3rem 3rem;
+        }
+        .grid-bg-dark {
+            background-image: linear-gradient(to right, rgba(248,247,243,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(248,247,243,0.04) 1px, transparent 1px);
+            background-size: 3rem 3rem;
+        }
+
+        /* Animations */
+        .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+        .delay-100 { transition-delay: 100ms; }
+        .delay-200 { transition-delay: 200ms; }
+
+        /* Hide Scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Custom Scratch Cursor */
+        #scratch-container {
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="%23D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>') 16 16, auto;
+            touch-action: none; /* Prevent scroll while scratching */
+        }
+
+        /* Custom Checkbox */
+        .custom-check-input:checked + div {
+            background-color: var(--lime);
+            border-color: var(--lime);
+        }
+        .custom-check-input:checked + div svg {
+            opacity: 1;
+        }
+        .custom-check-input:checked ~ p {
+            color: var(--paper);
+        }
+        
+        /* Custom Select */
+        select {
+            appearance: none;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%23121614" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>');
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col text-lg">
+    <div class="grain-overlay"></div>
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-40 w-full bg-[var(--paper)]/80 backdrop-blur-md border-b border-[var(--stone)]">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i data-lucide="ticket" class="text-[var(--moss)]" stroke-width="1.5"></i>
+                <span class="serif text-xl tracking-tight font-medium text-[var(--moss)]">Just Scratch It</span>
+            </div>
+            <div class="hidden md:flex items-center gap-8 text-base text-[var(--moss)]">
+                <a href="#how-it-works" class="hover:opacity-60 transition-opacity">How it Works</a>
+                <a href="#diagnostic" class="hover:opacity-60 transition-opacity">Solutions</a>
+                <a href="#samples" class="hover:opacity-60 transition-opacity">Mock-ups</a>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="hidden md:block text-sm text-[var(--moss)]/60">For HR &amp; People Ops</span>
+                <a href="#samples" class="bg-[var(--moss)] text-[var(--paper)] px-5 py-2.5 rounded-full text-base hover:bg-[var(--moss)]/90 transition-colors flex items-center gap-2">
+                    Request Samples
+                    <i data-lucide="arrow-right" class="w-4 h-4" stroke-width="1.5"></i>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative pt-24 pb-32 overflow-hidden grid-bg">
+        <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-16 items-center">
+            
+            <!-- Left: Copy & Switcher -->
+            <div class="flex flex-col z-10 reveal">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--stone)] w-max mb-8">
+                    <span class="w-2 h-2 rounded-full bg-[var(--coral)]"></span>
+                    <span class="text-sm font-normal text-[var(--moss)]">Tangible Recognition</span>
+                </div>
+                
+                <h1 class="serif text-5xl md:text-6xl title-tight font-medium text-[var(--moss)] leading-[1.1] mb-6">
+                    Digital praise falls flat.<br>Physical appreciation sticks.
+                </h1>
+                
+                <p class="text-[var(--moss)]/80 text-xl leading-relaxed mb-10 max-w-lg">
+                    Custom scratch-off cards designed for HR leaders to boost morale, acknowledge hard work, and drive retention in frontline and deskless teams.
+                </p>
+
+                <!-- Persona Switcher -->
+                <div class="mb-6">
+                    <p class="text-sm font-normal text-[var(--moss)]/60 mb-3 uppercase tracking-widest">Select your workforce context:</p>
+                    <div class="flex flex-wrap gap-2" id="persona-switcher">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4 mt-4">
+                    <a href="#samples" class="bg-[var(--lime)] text-[var(--moss)] px-6 py-3 rounded-full text-lg hover:brightness-95 transition-all flex items-center gap-2">
+                        Get a Free Sample Pack
+                    </a>
+                    <span class="text-base text-[var(--moss)]/60">or $69 custom mock-up</span>
+                </div>
+            </div>
+
+            <!-- Right: 3D Scratch Card -->
+            <div class="relative w-full aspect-[4/3] flex flex-col items-center justify-center reveal delay-100">
+                <!-- 3D Container -->
+                <div id="scratch-container" class="w-full max-w-[480px] aspect-[1.58/1] relative shadow-2xl shadow-[var(--moss)]/10 rounded-xl overflow-hidden bg-white">
+                    <!-- Three.js Canvas injected here -->
+                </div>
+                
+                <!-- Progress UI -->
+                <div class="w-full max-w-[480px] mt-6 flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-sm font-normal text-[var(--moss)]/70">
+                        <span id="scratch-status">Scratch card to reveal</span>
+                        <span id="scratch-percent">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-[var(--stone)] rounded-full overflow-hidden">
+                        <div id="scratch-progress-bar" class="h-full bg-[var(--moss)] w-0 transition-all duration-300"></div>
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <button id="btn-reset-scratch" class="text-sm text-[var(--moss)]/50 hover:text-[var(--moss)] flex items-center gap-1 transition-colors">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4" stroke-width="1.5"></i> Reset Card
+                        </button>
+                        <span class="text-xs text-[var(--moss)]/40 flex items-center gap-1">
+                            <i data-lucide="mouse-pointer-2" class="w-3 h-3" stroke-width="1.5"></i> Drag to scratch
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Trigger Diagnostic Section -->
+    <section id="diagnostic" class="bg-[var(--moss)] text-[var(--paper)] py-32 relative overflow-hidden grid-bg-dark">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid lg:grid-cols-12 gap-16">
+                
+                <!-- Left: Output -->
+                <div class="lg:col-span-5 flex flex-col reveal">
+                    <h2 class="serif text-4xl title-tight font-normal mb-4 text-[var(--lime)]">Is your recognition culture at risk?</h2>
+                    <p class="text-[var(--paper)]/70 text-lg mb-12">
+                        Select the operational realities affecting your workforce right now. We'll assess urgency and recommend a targeted recognition play.
+                    </p>
+
+                    <div class="bg-[var(--ink)]/50 border border-[var(--paper)]/10 rounded-2xl p-8 backdrop-blur-sm relative overflow-hidden">
+                        <div class="flex items-center gap-6 mb-8">
+                            <!-- Circular Progress -->
+                            <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
+                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                    <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="4" class="text-[var(--paper)]/10"></circle>
+                                    <circle id="urgency-ring" cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="4" class="text-[var(--coral)] transition-all duration-700 ease-out" stroke-dasharray="283" stroke-dashoffset="283"></circle>
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span id="urgency-score" class="serif text-3xl font-medium text-[var(--paper)] title-tight">0</span>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs uppercase tracking-widest text-[var(--paper)]/50 mb-1">Recognition Urgency</h3>
+                                <p id="urgency-label" class="text-xl text-[var(--paper)] font-normal">Low Risk</p>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-[var(--paper)]/10 pt-6">
+                            <h4 class="text-sm font-normal text-[var(--lime)] mb-2 flex items-center gap-2">
+                                <i data-lucide="zap" class="w-4 h-4" stroke-width="1.5"></i> Recommended Play
+                            </h4>
+                            <p id="playbook-text" class="text-[var(--paper)]/80 text-base leading-relaxed">
+                                Select signals on the right to generate a tailored recommendation for your workforce.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Inputs -->
+                <div class="lg:col-span-7 grid sm:grid-cols-2 gap-4 reveal delay-100" id="diagnostic-inputs">
+                    <!-- Checkboxes generated by JS -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="py-32 bg-[var(--paper)] relative">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center max-w-2xl mx-auto mb-20 reveal">
+                <h2 class="serif text-4xl title-tight font-medium text-[var(--moss)] mb-6">From concept to culture shift in 4 steps.</h2>
+                <p class="text-[var(--moss)]/70">We handle the design and printing. You handle handing them out and watching morale improve.</p>
+            </div>
+
+            <div class="grid md:grid-cols-4 gap-8 relative">
+                <!-- Connecting Line -->
+                <div class="hidden md:block absolute top-12 left-12 right-12 h-px bg-[var(--moss)]/10 z-0"></div>
+
+                <!-- Steps -->
+                <div class="relative z-10 flex flex-col items-center text-center reveal delay-100">
+                    <div class="w-24 h-24 bg-[var(--paper)] border border-[var(--stone)] rounded-full flex items-center justify-center mb-6 shadow-sm text-[var(--moss)]">
+                        <i data-lucide="message-square-dashed" class="w-8 h-8" stroke-width="1.5"></i>
+                    </div>
+                    <span class="text-sm font-normal text-[var(--moss)]/50 uppercase tracking-widest mb-2">Step 01</span>
+                    <h3 class="serif text-xl font-normal text-[var(--moss)] mb-2">Consultation</h3>
+                    <p class="text-base text-[var(--moss)]/70">We map your organizational structure, tier levels, and appropriate recognition messages.</p>
+                </div>
+                
+                <div class="relative z-10 flex flex-col items-center text-center reveal delay-200">
+                    <div class="w-24 h-24 bg-[var(--paper)] border border-[var(--stone)] rounded-full flex items-center justify-center mb-6 shadow-sm text-[var(--moss)]">
+                        <i data-lucide="pen-tool" class="w-8 h-8" stroke-width="1.5"></i>
+                    </div>
+                    <span class="text-sm font-normal text-[var(--moss)]/50 uppercase tracking-widest mb-2">Step 02</span>
+                    <h3 class="serif text-xl font-normal text-[var(--moss)] mb-2">Custom Design</h3>
+                    <p class="text-base text-[var(--moss)]/70">Our team designs cards matching your brand guidelines and specific campaign themes.</p>
+                </div>
+
+                <div class="relative z-10 flex flex-col items-center text-center reveal delay-300">
+                    <div class="w-24 h-24 bg-[var(--paper)] border border-[var(--stone)] rounded-full flex items-center justify-center mb-6 shadow-sm text-[var(--moss)]">
+                        <i data-lucide="printer" class="w-8 h-8" stroke-width="1.5"></i>
+                    </div>
+                    <span class="text-sm font-normal text-[var(--moss)]/50 uppercase tracking-widest mb-2">Step 03</span>
+                    <h3 class="serif text-xl font-normal text-[var(--moss)] mb-2">Secure Printing</h3>
+                    <p class="text-base text-[var(--moss)]/70">Printed on premium stock with secure, tamper-evident scratch-off foil technology.</p>
+                </div>
+
+                <div class="relative z-10 flex flex-col items-center text-center reveal delay-400">
+                    <div class="w-24 h-24 bg-[var(--lime)] rounded-full flex items-center justify-center mb-6 shadow-md text-[var(--moss)]">
+                        <i data-lucide="handshake" class="w-8 h-8" stroke-width="1.5"></i>
+                    </div>
+                    <span class="text-sm font-normal text-[var(--moss)]/50 uppercase tracking-widest mb-2">Step 04</span>
+                    <h3 class="serif text-xl font-normal text-[var(--moss)] mb-2">Distribution</h3>
+                    <p class="text-base text-[var(--moss)]/70">Cards arrive grouped by department, ready for managers to hand out for instant impact.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Outcomes / ICP Cards -->
+    <section class="py-32 bg-[var(--stone)]/30 border-y border-[var(--stone)]">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="mb-16 reveal">
+                <h2 class="serif text-3xl md:text-4xl title-tight font-medium text-[var(--moss)] mb-4">Built for complex workforces.</h2>
+                <p class="text-[var(--moss)]/70">How different industries deploy tangible recognition.</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Card 1 -->
+                <div class="bg-[var(--paper)] p-8 rounded-2xl border border-[var(--stone)] reveal">
+                    <div class="w-12 h-12 bg-[#F28482]/20 text-[#F28482] rounded-lg flex items-center justify-center mb-6">
+                        <i data-lucide="package" stroke-width="1.5"></i>
+                    </div>
+                    <h3 class="serif text-2xl font-normal text-[var(--moss)] mb-2">Warehouse &amp; Logistics</h3>
+                    <p class="text-base text-[var(--moss)]/70 mb-4">Safety milestones, perfect attendance during peak season, and spot bonuses for shift coverage.</p>
+                    <ul class="space-y-2 text-sm text-[var(--moss)]/60">
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Overcomes "no phones on floor"</li>
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Instant peer-to-peer passing</li>
+                    </ul>
+                </div>
+                
+                <!-- Card 2 -->
+                <div class="bg-[var(--paper)] p-8 rounded-2xl border border-[var(--stone)] reveal delay-100">
+                    <div class="w-12 h-12 bg-[#D4AF37]/20 text-[#D4AF37] rounded-lg flex items-center justify-center mb-6">
+                        <i data-lucide="heart-pulse" stroke-width="1.5"></i>
+                    </div>
+                    <h3 class="serif text-2xl font-normal text-[var(--moss)] mb-2">Healthcare &amp; Senior Care</h3>
+                    <p class="text-base text-[var(--moss)]/70 mb-4">Recognizing compassionate acts, night-shift visibility, and retention through burnout periods.</p>
+                    <ul class="space-y-2 text-sm text-[var(--moss)]/60">
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Physical token of gratitude</li>
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Patient-family voting integration</li>
+                    </ul>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="bg-[var(--paper)] p-8 rounded-2xl border border-[var(--stone)] reveal delay-200">
+                    <div class="w-12 h-12 bg-[#1C3325]/10 text-[#1C3325] rounded-lg flex items-center justify-center mb-6">
+                        <i data-lucide="headset" stroke-width="1.5"></i>
+                    </div>
+                    <h3 class="serif text-2xl font-normal text-[var(--moss)] mb-2">Call Centers &amp; BPO</h3>
+                    <p class="text-base text-[var(--moss)]/70 mb-4">CSAT score achievements, de-escalation saves, and combating declining morale/Glassdoor reviews.</p>
+                    <ul class="space-y-2 text-sm text-[var(--moss)]/60">
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Gamifies mundane metrics</li>
+                        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-[var(--moss)]" stroke-width="1.5"></i> Desk-displayable pride item</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Band -->
+    <section class="bg-[var(--lime)] py-20 border-b border-[var(--moss)]/10">
+        <div class="max-w-7xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-x divide-[var(--moss)]/10">
+            <div class="reveal">
+                <div class="serif text-4xl md:text-5xl font-medium text-[var(--moss)] title-tight mb-2 flex justify-center items-baseline">
+                    <span class="stat-counter" data-target="43">0</span>%
+                </div>
+                <p class="text-sm font-normal text-[var(--moss)]/70">Avg. increase in pulse survey sentiment</p>
+            </div>
+            <div class="reveal delay-100">
+                <div class="serif text-4xl md:text-5xl font-medium text-[var(--moss)] title-tight mb-2 flex justify-center items-baseline">
+                    <span class="stat-counter" data-target="12">0</span>x
+                </div>
+                <p class="text-sm font-normal text-[var(--moss)]/70">More engagement than email praise</p>
+            </div>
+            <div class="reveal delay-200">
+                <div class="serif text-4xl md:text-5xl font-medium text-[var(--moss)] title-tight mb-2 flex justify-center items-baseline">
+                    <span class="stat-counter" data-target="85">0</span>%
+                </div>
+                <p class="text-sm font-normal text-[var(--moss)]/70">Of employees keep the physical card</p>
+            </div>
+            <div class="reveal delay-300">
+                <div class="serif text-4xl md:text-5xl font-medium text-[var(--moss)] title-tight mb-2 flex justify-center items-baseline">
+                    <span class="stat-counter" data-target="2">0</span>M+
+                </div>
+                <p class="text-sm font-normal text-[var(--moss)]/70">Scratchers printed for HR teams</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonial -->
+    <section class="py-32 grid-bg bg-[var(--paper)]">
+        <div class="max-w-4xl mx-auto px-6 text-center reveal">
+            <i data-lucide="quote" class="w-12 h-12 text-[var(--moss)]/20 mx-auto mb-8" stroke-width="1.5"></i>
+            <h2 class="serif text-3xl md:text-4xl font-normal text-[var(--moss)] leading-relaxed mb-10 title-tight">
+                "We tried digital gift cards, but our warehouse staff never checked the platform. Moving to physical scratch-offs handed out by shift leads completely shifted the culture. It feels like a genuine 'thank you' rather than an automated transaction."
+            </h2>
+            <div class="flex items-center justify-center gap-4 text-left">
+                <div class="w-12 h-12 bg-[var(--stone)] rounded-full overflow-hidden">
+                    <img src="https://i.pravatar.cc/150?u=a042581f4e29026024d" alt="Profile" class="w-full h-full object-cover mix-blend-multiply grayscale">
+                </div>
+                <div>
+                    <p class="text-base font-normal text-[var(--moss)]">Sarah Jenkins</p>
+                    <p class="text-sm text-[var(--moss)]/60">VP of People, Midwest Logistics</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final CTA / Form -->
+    <section id="samples" class="py-32 bg-[var(--moss)] text-[var(--paper)] relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-full bg-[url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23F8F7F3\' fill-opacity=\'0.03\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-50"></div>
+        
+        <div class="max-w-3xl mx-auto px-6 relative z-10 text-center">
+            <h2 class="serif text-4xl md:text-5xl font-medium title-tight mb-6">Feel the difference in your hands.</h2>
+            <p class="text-xl text-[var(--paper)]/70 mb-12 font-light">
+                Request a free physical sample pack of our best HR recognition cards, mailed directly to your office.
+            </p>
+
+            <!-- Form Container -->
+            <div id="form-container" class="bg-[var(--paper)] rounded-2xl p-8 text-left max-w-xl mx-auto border border-[var(--stone)]/20 shadow-2xl reveal">
+                <form id="sample-form" class="space-y-5">
+                    <div class="grid grid-cols-2 gap-5">
+                        <div class="space-y-2">
+                            <label class="text-sm font-normal text-[var(--moss)]">First Name</label>
+                            <input type="text" required="" class="w-full bg-[var(--stone)]/50 border border-[var(--stone)] rounded-lg px-4 py-3 text-base text-[var(--moss)] focus:outline-none focus:border-[var(--moss)] focus:bg-[var(--paper)] transition-colors placeholder:text-[var(--moss)]/30" placeholder="Jane">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-sm font-normal text-[var(--moss)]">Last Name</label>
+                            <input type="text" required="" class="w-full bg-[var(--stone)]/50 border border-[var(--stone)] rounded-lg px-4 py-3 text-base text-[var(--moss)] focus:outline-none focus:border-[var(--moss)] focus:bg-[var(--paper)] transition-colors placeholder:text-[var(--moss)]/30" placeholder="Doe">
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <label class="text-sm font-normal text-[var(--moss)]">Work Email</label>
+                        <input type="email" id="email-input" required="" class="w-full bg-[var(--stone)]/50 border border-[var(--stone)] rounded-lg px-4 py-3 text-base text-[var(--moss)] focus:outline-none focus:border-[var(--moss)] focus:bg-[var(--paper)] transition-colors placeholder:text-[var(--moss)]/30" placeholder="jane@company.com">
+                        <p id="email-error" class="text-xs text-[var(--coral)] hidden mt-1">Please enter a valid work email.</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-sm font-normal text-[var(--moss)]">Company Size</label>
+                        <div class="relative">
+                            <select required="" class="w-full bg-[var(--stone)]/50 border border-[var(--stone)] rounded-lg px-4 py-3 text-base text-[var(--moss)] focus:outline-none focus:border-[var(--moss)] focus:bg-[var(--paper)] transition-colors">
+                                <option value="" disabled="" selected="">Select size...</option>
+                                <option value="1-99">1 - 99 employees</option>
+                                <option value="100-499">100 - 499 employees</option>
+                                <option value="500-999">500 - 999 employees</option>
+                                <option value="1000+">1000+ employees</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-[var(--moss)] text-[var(--paper)] py-4 rounded-lg text-lg hover:bg-[var(--ink)] transition-colors flex items-center justify-center gap-2 mt-4">
+                        Send My Free Samples <i data-lucide="mail" class="w-5 h-5" stroke-width="1.5"></i>
+                    </button>
+                    <p class="text-xs text-center text-[var(--moss)]/50 mt-4">Or looking for a custom mock-up? <a href="#" class="underline">Order one for $69</a>.</p>
+                </form>
+
+                <!-- Success State (Hidden initially) -->
+                <div id="form-success" class="hidden flex-col items-center justify-center py-10 text-center space-y-4">
+                    <div class="w-16 h-16 bg-[var(--lime)] rounded-full flex items-center justify-center text-[var(--moss)] mb-2">
+                        <i data-lucide="check" class="w-8 h-8" stroke-width="2"></i>
+                    </div>
+                    <h3 class="serif text-2xl font-normal text-[var(--moss)]">Samples requested!</h3>
+                    <p class="text-[var(--moss)]/70 text-base">Keep an eye on your mail. We'll send tracking info to your email shortly.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-[var(--ink)] text-[var(--paper)]/50 py-12 border-t border-[var(--paper)]/10 text-sm">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-2 text-[var(--paper)]">
+                <i data-lucide="ticket" class="w-5 h-5" stroke-width="1.5"></i>
+                <span class="serif text-lg tracking-tight font-medium">Just Scratch It</span>
+            </div>
+            <div class="flex gap-6">
+                <a href="#" class="hover:text-[var(--paper)] transition-colors">Privacy Policy</a>
+                <a href="#" class="hover:text-[var(--paper)] transition-colors">Terms of Service</a>
+                <a href="#" class="hover:text-[var(--paper)] transition-colors">Contact HR Team</a>
+            </div>
+            <p>© 2024 Just Scratch It. B2B Recognition Solutions.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // 1. Scroll Reveal Animation
+        const revealElements = document.querySelectorAll('.reveal');
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
+        revealElements.forEach(el => revealObserver.observe(el));
+
+        // 2. Stat Counter Animation
+        const statElements = document.querySelectorAll('.stat-counter');
+        const statObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const target = parseInt(entry.target.getAttribute('data-target'));
+                    let current = 0;
+                    const increment = target / 40; // ~40 frames
+                    const timer = setInterval(() => {
+                        current += increment;
+                        if (current >= target) {
+                            entry.target.innerText = target;
+                            clearInterval(timer);
+                        } else {
+                            entry.target.innerText = Math.ceil(current);
+                        }
+                    }, 30);
+                    statObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.5 });
+        statElements.forEach(el => statObserver.observe(el));
+
+
+        // --- DATA STRUCTURES ---
+
+        const personas = [
+            { 
+                id: 'hr', label: 'HR / General', 
+                foilColor: '#D4AF37', baseColor: '#F8F7F3', textColor: '#182C20',
+                msgTop: 'CULTURE CHAMPION', msgBottom: 'Thank you for building trust.'
+            },
+            { 
+                id: 'warehouse', label: 'Warehouse', 
+                foilColor: '#A0A0A0', baseColor: '#182C20', textColor: '#D4F25E',
+                msgTop: 'SAFETY HERO', msgBottom: 'Zero incidents this shift.'
+            },
+            { 
+                id: 'healthcare', label: 'Healthcare', 
+                foilColor: '#F28C8C', baseColor: '#F8F7F3', textColor: '#182C20',
+                msgTop: 'COMPASSION KEY', msgBottom: 'Your care made a difference.'
+            },
+            { 
+                id: 'callcenter', label: 'Call Center', 
+                foilColor: '#8CA9F2', baseColor: '#121614', textColor: '#F8F7F3',
+                msgTop: 'CX SUPERSTAR', msgBottom: 'Incredible de-escalation.'
+            }
+        ];
+
+        let activePersona = personas[0];
+
+
+        // --- 3D SCRATCH CARD (THREE.JS) ---
+
+        const container = document.getElementById('scratch-container');
+        const W = 480; // Fixed internal resolution for canvas textures
+        const H = 304; // 1.58 ratio (standard card)
+
+        // Three.js Setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.z = 2.5;
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // Canvases for Textures
+        const baseCanvas = document.createElement('canvas');
+        baseCanvas.width = W; baseCanvas.height = H;
+        const baseCtx = baseCanvas.getContext('2d');
+
+        const foilCanvas = document.createElement('canvas');
+        foilCanvas.width = W; foilCanvas.height = H;
+        const foilCtx = foilCanvas.getContext('2d');
+
+        // Textures & Materials
+        const baseTexture = new THREE.CanvasTexture(baseCanvas);
+        const foilTexture = new THREE.CanvasTexture(foilCanvas);
+        
+        const geometry = new THREE.PlaneGeometry(1.58, 1); // Aspect ratio matching
+        
+        const baseMaterial = new THREE.MeshBasicMaterial({ map: baseTexture });
+        const foilMaterial = new THREE.MeshBasicMaterial({ map: foilTexture, transparent: true });
+
+        // Meshes
+        const baseMesh = new THREE.Mesh(geometry, baseMaterial);
+        const foilMesh = new THREE.Mesh(geometry, foilMaterial);
+        foilMesh.position.z = 0.01; // Slightly in front
+
+        const cardGroup = new THREE.Group();
+        cardGroup.add(baseMesh);
+        cardGroup.add(foilMesh);
+        scene.add(cardGroup);
+
+        // Drawing Functions
+        function drawBaseMessage() {
+            baseCtx.fillStyle = activePersona.baseColor;
+            baseCtx.fillRect(0, 0, W, H);
+            
+            // Border
+            baseCtx.strokeStyle = activePersona.textColor;
+            baseCtx.lineWidth = 4;
+            baseCtx.strokeRect(10, 10, W-20, H-20);
+
+            baseCtx.fillStyle = activePersona.textColor;
+            baseCtx.textAlign = 'center';
+            baseCtx.textBaseline = 'middle';
+            
+            // Title
+            baseCtx.font = '600 32px "Fraunces"';
+            baseCtx.fillText(activePersona.msgTop, W/2, H/2 - 20);
+            
+            // Subtitle
+            baseCtx.font = '300 20px "Spline Sans"';
+            baseCtx.fillText(activePersona.msgBottom, W/2, H/2 + 20);
+            
+            baseTexture.needsUpdate = true;
+        }
+
+        function drawFoil() {
+            // Fill color
+            foilCtx.globalCompositeOperation = 'source-over';
+            foilCtx.fillStyle = activePersona.foilColor;
+            foilCtx.fillRect(0, 0, W, H);
+
+            // Add subtle noise/texture to make it look like scratch ink
+            const imgData = foilCtx.getImageData(0, 0, W, H);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+                if (Math.random() > 0.5) {
+                    const noise = Math.random() * 20 - 10;
+                    imgData.data[i] += noise;
+                    imgData.data[i+1] += noise;
+                    imgData.data[i+2] += noise;
+                }
+            }
+            foilCtx.putImageData(imgData, 0, 0);
+
+            // Patterns/Text on foil
+            foilCtx.fillStyle = 'rgba(0,0,0,0.4)';
+            foilCtx.textAlign = 'center';
+            foilCtx.textBaseline = 'middle';
+            foilCtx.font = '700 28px "Spline Sans"';
+            
+            // Diagonal text pattern
+            foilCtx.save();
+            foilCtx.translate(W/2, H/2);
+            foilCtx.rotate(-Math.PI / 12);
+            foilCtx.fillText("SCRATCH TO REVEAL", 0, -60);
+            foilCtx.fillText("SCRATCH TO REVEAL", 0, 0);
+            foilCtx.fillText("SCRATCH TO REVEAL", 0, 60);
+            foilCtx.restore();
+            
+            // Border overlay
+            foilCtx.strokeStyle = 'rgba(0,0,0,0.2)';
+            foilCtx.lineWidth = 10;
+            foilCtx.strokeRect(5, 5, W-10, H-10);
+
+            foilTexture.needsUpdate = true;
+        }
+
+        function initCard() {
+            drawBaseMessage();
+            drawFoil();
+            resetProgress();
+        }
+
+        // Scratching Logic
+        let isDrawing = false;
+        let lastPoint = null;
+        let scratchPercent = 0;
+        let isRevealed = false;
+        
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        
+        function getUV(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(foilMesh);
+            
+            if (intersects.length > 0) {
+                const uv = intersects[0].uv;
+                return { x: uv.x * W, y: (1 - uv.y) * H };
+            }
+            return null;
+        }
+
+        function scratch(currentPoint) {
+            if (!currentPoint || isRevealed) return;
+
+            foilCtx.globalCompositeOperation = 'destination-out';
+            foilCtx.lineWidth = 40; // Scratch radius
+            foilCtx.lineCap = 'round';
+            foilCtx.lineJoin = 'round';
+            
+            foilCtx.beginPath();
+            if (lastPoint) {
+                foilCtx.moveTo(lastPoint.x, lastPoint.y);
+            } else {
+                foilCtx.moveTo(currentPoint.x, currentPoint.y);
+            }
+            foilCtx.lineTo(currentPoint.x, currentPoint.y);
+            foilCtx.stroke();
+            
+            lastPoint = currentPoint;
+            foilTexture.needsUpdate = true;
+        }
+
+        // Events for Scratching
+        const dom = renderer.domElement;
+        
+        function handleDown(e) {
+            isDrawing = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            lastPoint = getUV(clientX, clientY);
+            scratch(lastPoint);
+        }
+        
+        function handleMove(e) {
+            // Card Tilt Effect based on mouse pos relative to center
+            const rect = dom.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const tiltX = (clientY - centerY) / (rect.height / 2);
+            const tiltY = (clientX - centerX) / (rect.width / 2);
+            
+            targetRotation.x = tiltX * 0.15;
+            targetRotation.y = tiltY * 0.15;
+
+            // Scratching
+            if (!isDrawing) return;
+            e.preventDefault(); // Prevent scroll on touch
+            const point = getUV(clientX, clientY);
+            if (point) scratch(point);
+        }
+        
+        function handleUp() {
+            isDrawing = false;
+            lastPoint = null;
+            checkProgress(); // Only check heavy pixel data on mouse up
+            // Reset tilt
+            targetRotation.x = 0;
+            targetRotation.y = 0;
+        }
+
+        dom.addEventListener('mousedown', handleDown);
+        dom.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleUp);
+        
+        dom.addEventListener('touchstart', handleDown, {passive: false});
+        dom.addEventListener('touchmove', handleMove, {passive: false});
+        window.addEventListener('touchend', handleUp);
+
+        // Progress Calculation
+        const progressBar = document.getElementById('scratch-progress-bar');
+        const percentText = document.getElementById('scratch-percent');
+        const statusText = document.getElementById('scratch-status');
+
+        function checkProgress() {
+            if (isRevealed) return;
+            
+            const pixels = foilCtx.getImageData(0, 0, W, H).data;
+            let transparentPixels = 0;
+            // Check alpha channel every 4th byte, step by 16 for performance
+            for (let i = 3; i < pixels.length; i += 16) {
+                if (pixels[i] === 0) transparentPixels++;
+            }
+            
+            const totalSamplePixels = pixels.length / 16;
+            scratchPercent = Math.min(100, Math.round((transparentPixels / totalSamplePixels) * 100));
+            
+            // Artificial boost so they don't have to scratch every corner perfectly
+            let displayPercent = Math.min(100, Math.round(scratchPercent * 1.2));
+            
+            progressBar.style.width = `${displayPercent}%`;
+            percentText.innerText = `${displayPercent}%`;
+
+            if (displayPercent >= 85) {
+                isRevealed = true;
+                statusText.innerText = "Revealed!";
+                statusText.classList.add('text-[var(--moss)]');
+                progressBar.classList.add('bg-[var(--lime)]');
+                
+                // Clear the rest
+                foilCtx.globalCompositeOperation = 'destination-out';
+                foilCtx.fillRect(0,0,W,H);
+                foilTexture.needsUpdate = true;
+                progressBar.style.width = '100%';
+                percentText.innerText = '100%';
+            }
+        }
+
+        function resetProgress() {
+            isRevealed = false;
+            scratchPercent = 0;
+            progressBar.style.width = '0%';
+            progressBar.classList.remove('bg-[var(--lime)]');
+            progressBar.classList.add('bg-[var(--moss)]');
+            percentText.innerText = '0%';
+            statusText.innerText = "Scratch card to reveal";
+            statusText.classList.remove('text-[var(--moss)]');
+        }
+
+        document.getElementById('btn-reset-scratch').addEventListener('click', () => {
+            initCard();
+        });
+
+        // Render Loop & Smooth Tilt
+        let currentRotation = { x: 0, y: 0 };
+        let targetRotation = { x: 0, y: 0 };
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Lerp rotation for smooth tilt
+            currentRotation.x += (targetRotation.x - currentRotation.x) * 0.1;
+            currentRotation.y += (targetRotation.y - currentRotation.y) * 0.1;
+            cardGroup.rotation.x = currentRotation.x;
+            cardGroup.rotation.y = currentRotation.y;
+
+            renderer.render(scene, camera);
+        }
+        
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // Initialize 3D
+        initCard();
+        animate();
+
+
+        // --- PERSONA SWITCHER LOGIC ---
+
+        const switcherContainer = document.getElementById('persona-switcher');
+        
+        function renderSwitcher() {
+            switcherContainer.innerHTML = personas.map(p => `
+                <button class="persona-btn px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                    p.id === activePersona.id 
+                    ? 'bg-[var(--moss)] text-[var(--paper)] border-[var(--moss)]' 
+                    : 'bg-transparent text-[var(--moss)]/60 border-[var(--stone)] hover:border-[var(--moss)]/30'
+                }" data-id="${p.id}">
+                    ${p.label}
+                </button>
+            `).join('');
+
+            document.querySelectorAll('.persona-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.getAttribute('data-id');
+                    activePersona = personas.find(p => p.id === id);
+                    renderSwitcher(); // Re-render active state
+                    initCard(); // Reset and redraw card
+                });
+            });
+        }
+        renderSwitcher();
+
+
+        // --- DIAGNOSTIC LOGIC ---
+
+        const signals = [
+            { id: 's1', label: 'Recent layoffs impacted survivor morale', weight: 30, play: 'Deploy spot-recognition cards to rebuild trust and highlight essential contributions during uncertainty.' },
+            { id: 's2', label: 'Frontline turnover >20% in first 90 days', weight: 25, play: 'Implement "30/60/90 Day Milestone" scratchers to gamify onboarding and increase early retention.' },
+            { id: 's3', label: 'Safety incidents creeping up', weight: 25, play: 'Launch a "Safety Hero" campaign. Shift managers hand out cards instantly when safe behaviors are observed.' },
+            { id: 's4', label: 'Staff rarely check company email', weight: 20, play: 'Shift from digital portals to physical cards attached to paystubs or handed out at shift stand-ups.' },
+            { id: 's5', label: 'Slipping Glassdoor trend', weight: 15, play: 'Drive organic positive sentiment by empowering middle managers with budgets to hand out tangible appreciation.' },
+            { id: 's6', label: 'Generic digital rewards feel impersonal', weight: 15, play: 'Design custom-branded foil cards that reflect your specific company culture and inside jokes.' }
+        ];
+
+        const diagContainer = document.getElementById('diagnostic-inputs');
+        const scoreEl = document.getElementById('urgency-score');
+        const ringEl = document.getElementById('urgency-ring');
+        const labelEl = document.getElementById('urgency-label');
+        const playEl = document.getElementById('playbook-text');
+        
+        // Generate Checkboxes
+        diagContainer.innerHTML = signals.map(s => `
+            <label class="cursor-pointer relative group">
+                <input type="checkbox" class="peer sr-only custom-check-input" value="${s.id}">
+                <div class="w-5 h-5 border-2 border-[var(--paper)]/20 rounded flex items-center justify-center absolute left-4 top-4 transition-colors group-hover:border-[var(--paper)]/50">
+                    <svg class="w-3 h-3 text-[var(--moss)] opacity-0 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <p class="pl-12 pr-4 py-3.5 bg-[var(--paper)]/5 rounded-xl border border-[var(--paper)]/10 text-sm font-normal text-[var(--paper)]/60 transition-colors peer-checked:bg-[var(--paper)]/10 peer-checked:border-[var(--lime)]/50 hover:bg-[var(--paper)]/10 min-h-[4.5rem] flex items-center">
+                    ${s.label}
+                </p>
+            </label>
+        `).join('');
+
+        function updateDiagnostic() {
+            const checkedInputs = Array.from(document.querySelectorAll('.custom-check-input:checked'));
+            let totalScore = 0;
+            let highestWeightSignal = null;
+
+            checkedInputs.forEach(input => {
+                const signal = signals.find(s => s.id === input.value);
+                totalScore += signal.weight;
+                if (!highestWeightSignal || signal.weight > highestWeightSignal.weight) {
+                    highestWeightSignal = signal;
+                }
+            });
+
+            // Cap at 100
+            totalScore = Math.min(100, totalScore);
+
+            // Update UI Score
+            scoreEl.innerText = totalScore;
+            
+            // Update Ring (Circumference ~283)
+            const offset = 283 - (283 * (totalScore / 100));
+            ringEl.style.strokeDashoffset = offset;
+            
+            // Update Colors & Labels
+            if (totalScore === 0) {
+                ringEl.classList.replace('text-[var(--lime)]', 'text-[var(--coral)]');
+                labelEl.innerText = "Select Signals";
+                playEl.innerText = "Select signals on the right to generate a tailored recommendation for your workforce.";
+                playEl.classList.remove('text-[var(--lime)]');
+            } else if (totalScore < 40) {
+                ringEl.classList.replace('text-[var(--coral)]', 'text-[var(--lime)]');
+                labelEl.innerText = "Moderate Priority";
+                playEl.innerText = highestWeightSignal.play;
+            } else {
+                ringEl.classList.replace('text-[var(--lime)]', 'text-[var(--coral)]');
+                labelEl.innerText = "High Urgency";
+                playEl.innerText = highestWeightSignal.play;
+            }
+        }
+
+        document.querySelectorAll('.custom-check-input').forEach(input => {
+            input.addEventListener('change', updateDiagnostic);
+        });
+
+
+        // --- FORM HANDLING ---
+
+        const form = document.getElementById('sample-form');
+        const emailInput = document.getElementById('email-input');
+        const emailError = document.getElementById('email-error');
+        const successState = document.getElementById('form-success');
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            // Basic email validation
+            if (!emailInput.value.includes('@') || !emailInput.value.includes('.')) {
+                emailError.classList.remove('hidden');
+                emailInput.classList.add('border-[var(--coral)]');
+                return;
+            }
+            
+            // Simulate API call
+            const btn = form.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin" stroke-width="1.5"></i> Sending...`;
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                form.classList.add('hidden');
+                successState.classList.remove('hidden');
+                successState.classList.add('flex');
+            }, 800);
+        });
+
+        emailInput.addEventListener('input', () => {
+            emailError.classList.add('hidden');
+            emailInput.classList.remove('border-[var(--coral)]');
+        });
+
+    </script>
+
+</body></html>
